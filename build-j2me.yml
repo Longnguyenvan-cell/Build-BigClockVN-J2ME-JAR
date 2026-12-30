@@ -1,0 +1,67 @@
+name: Build BigClockVN J2ME JAR
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-jar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Download J2ME stubs & ProGuard
+        run: |
+          mkdir -p libs build/classes build/preverified dist
+          curl -sSL -o libs/microemu-cldc.jar "https://repo1.maven.org/maven2/org/microemu/microemu-cldc/2.0.4/microemu-cldc-2.0.4.jar"
+          curl -sSL -o libs/microemu-midp.jar "https://repo1.maven.org/maven2/org/microemu/microemu-midp/2.0.4/microemu-midp-2.0.4.jar"
+          curl -sSL -o libs/proguard.jar "https://repo1.maven.org/maven2/net/sf/proguard/proguard-base/6.2.2/proguard-base-6.2.2.jar"
+
+      - name: Compile CLDC-1.0 / MIDP-2.0
+        run: |
+          javac -source 1.3 -target 1.2 \
+            -bootclasspath libs/microemu-cldc.jar:libs/microemu-midp.jar \
+            -d build/classes src/BigClockVN.java
+
+      - name: Package & Preverify JAR (ProGuard microedition)
+        run: |
+          cp -r res/wav_8k build/classes/
+          jar cfm build/raw.jar META-INF/MANIFEST.MF -C build/classes .
+          java -jar libs/proguard.jar \
+            -injars build/raw.jar \
+            -outjars dist/BigClockVN.jar \
+            -libraryjars libs/microemu-cldc.jar \
+            -libraryjars libs/microemu-midp.jar \
+            -microedition \
+            -dontoptimize \
+            -dontobfuscate \
+            -keep "public class BigClockVN extends javax.microedition.midlet.MIDlet { public <init>(); }" \
+            -dontnote -dontwarn
+
+      - name: Generate JAD descriptor
+        run: |
+          SIZE=$(stat -c%s dist/BigClockVN.jar)
+          cat > dist/BigClockVN.jad << EOF
+          MIDlet-Name: BigClockVN
+          MIDlet-Vendor: LongNguyen
+          MIDlet-Version: 1.0.0
+          MIDlet-Jar-URL: BigClockVN.jar
+          MIDlet-Jar-Size: $SIZE
+          MIDlet-1: BigClockVN, , BigClockVN
+          MicroEdition-Configuration: CLDC-1.0
+          MicroEdition-Profile: MIDP-2.0
+          EOF
+
+      - name: Upload BigClockVN JAR & JAD
+        uses: actions/upload-artifact@v4
+        with:
+          name: BigClockVN-J2ME
+          path: dist/
