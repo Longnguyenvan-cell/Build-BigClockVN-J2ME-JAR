@@ -13,7 +13,7 @@ public class BigClockVN extends MIDlet implements Runnable {
     private volatile boolean running = true;
     private volatile boolean soundOn = true;
     private volatile boolean speaking = false;
-    private int intervalMin = 60; // 15, 30, or 60
+    private int intervalMin = 15; // Mac dinh tu doc moi 15p (00, 15, 30, 45)
     private int lastSpokenKey = -1;
     private Thread timerThread;
 
@@ -106,23 +106,12 @@ public class BigClockVN extends MIDlet implements Runnable {
         }
     }
 
-    // 7-segment bitmask: a(1), b(2), c(4), d(8), e(16), f(32), g(64)
     private static final int[] SEG_MAP = {
-        63,  // 0
-        6,   // 1
-        91,  // 2
-        79,  // 3
-        102, // 4
-        109, // 5
-        125, // 6
-        7,   // 7
-        127, // 8
-        111  // 9
+        63, 6, 91, 79, 102, 109, 125, 7, 127, 111
     };
 
     class ClockCanvas extends Canvas {
         private int hour, min, sec;
-        private boolean showSec = true;
         private Font infoFont = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL);
 
         ClockCanvas() {
@@ -138,13 +127,13 @@ public class BigClockVN extends MIDlet implements Runnable {
         private void drawDigit(Graphics g, int d, int x, int y, int dw, int dh, int t) {
             int mask = SEG_MAP[d];
             int half = dh / 2;
-            if ((mask & 1) != 0)  g.fillRect(x + t, y, dw - 2 * t, t);                  // a
-            if ((mask & 2) != 0)  g.fillRect(x + dw - t, y + t, t, half - t - t / 2);   // b
-            if ((mask & 4) != 0)  g.fillRect(x + dw - t, y + half + t / 2, t, dh - half - t - t / 2); // c
-            if ((mask & 8) != 0)  g.fillRect(x + t, y + dh - t, dw - 2 * t, t);         // d
-            if ((mask & 16) != 0) g.fillRect(x, y + half + t / 2, t, dh - half - t - t / 2); // e
-            if ((mask & 32) != 0) g.fillRect(x, y + t, t, half - t - t / 2);            // f
-            if ((mask & 64) != 0) g.fillRect(x + t, y + half - t / 2, dw - 2 * t, t);   // g
+            if ((mask & 1) != 0)  g.fillRect(x + t, y, dw - 2 * t, t);
+            if ((mask & 2) != 0)  g.fillRect(x + dw - t, y + t, t, half - t - t / 2);
+            if ((mask & 4) != 0)  g.fillRect(x + dw - t, y + half + t / 2, t, dh - half - t - t / 2);
+            if ((mask & 8) != 0)  g.fillRect(x + t, y + dh - t, dw - 2 * t, t);
+            if ((mask & 16) != 0) g.fillRect(x, y + half + t / 2, t, dh - half - t - t / 2);
+            if ((mask & 32) != 0) g.fillRect(x, y + t, t, half - t - t / 2);
+            if ((mask & 64) != 0) g.fillRect(x + t, y + half - t / 2, dw - 2 * t, t);
         }
 
         protected void paint(Graphics g) {
@@ -162,7 +151,7 @@ public class BigClockVN extends MIDlet implements Runnable {
             if (colonW < 6) colonW = 6;
             int dw = (availW - gap * 4 - colonW) / 4;
             int dh = dw * 19 / 10;
-            int maxH = h - infoFont.getHeight() * 3 - 12;
+            int maxH = h - infoFont.getHeight() * 2 - 14;
             if (dh > maxH) {
                 dh = maxH;
                 dw = dh * 10 / 19;
@@ -176,37 +165,25 @@ public class BigClockVN extends MIDlet implements Runnable {
             if (startY < 6) startY = 6;
 
             g.setColor(0x00FF66);
-            int d0 = hour / 10;
-            int d1 = hour % 10;
-            int d2 = min / 10;
-            int d3 = min % 10;
-
             int x = startX;
-            drawDigit(g, d0, x, startY, dw, dh, t); x += dw + gap;
-            drawDigit(g, d1, x, startY, dw, dh, t); x += dw + gap;
+            drawDigit(g, hour / 10, x, startY, dw, dh, t); x += dw + gap;
+            drawDigit(g, hour % 10, x, startY, dw, dh, t); x += dw + gap;
 
             if ((sec % 2) == 0) {
-                int dot = t;
-                int cx = x + (colonW - dot) / 2;
-                g.fillRect(cx, startY + dh / 3 - dot / 2, dot, dot);
-                g.fillRect(cx, startY + (dh * 2) / 3 - dot / 2, dot, dot);
+                int cx = x + (colonW - t) / 2;
+                g.fillRect(cx, startY + dh / 3 - t / 2, t, t);
+                g.fillRect(cx, startY + (dh * 2) / 3 - t / 2, t, t);
             }
             x += colonW + gap;
 
-            drawDigit(g, d2, x, startY, dw, dh, t); x += dw + gap;
-            drawDigit(g, d3, x, startY, dw, dh, t);
+            drawDigit(g, min / 10, x, startY, dw, dh, t); x += dw + gap;
+            drawDigit(g, min % 10, x, startY, dw, dh, t);
 
             g.setFont(infoFont);
-            if (showSec) {
-                String ss = ":" + (sec < 10 ? "0" : "") + sec;
-                g.setColor(0x88EEAA);
-                g.drawString(ss, w / 2, startY + dh + 6, Graphics.TOP | Graphics.HCENTER);
-            }
-
             String st = "Am:" + (soundOn ? "BAT" : "TAT") + "  Chu ky:" + intervalMin + "p";
             g.setColor(0xCCCCCC);
             g.drawString(st, w / 2, h - infoFont.getHeight() * 2 - 4, Graphics.TOP | Graphics.HCENTER);
-            g.drawString("4:Am 5:Doc 0:Chu ky *:Giay", w / 2, h - infoFont.getHeight() - 1, Graphics.TOP | Graphics.HCENTER);
+            g.drawString("4:Am  5:Doc  0:Chu ky", w / 2, h - infoFont.getHeight() - 1, Graphics.TOP | Graphics.HCENTER);
         }
 
         protected void keyPressed(int keyCode) {
@@ -219,9 +196,6 @@ public class BigClockVN extends MIDlet implements Runnable {
                 if (intervalMin == 60) intervalMin = 30;
                 else if (intervalMin == 30) intervalMin = 15;
                 else intervalMin = 60;
-                repaint();
-            } else if (keyCode == KEY_STAR) {
-                showSec = !showSec;
                 repaint();
             }
         }
