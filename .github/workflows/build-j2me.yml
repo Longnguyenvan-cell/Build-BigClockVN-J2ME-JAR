@@ -14,6 +14,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+      - name: Unzip source if uploaded as zip
+        run: |
+          if [ -f BigClockVN_GitHub_Build.zip ]; then
+            unzip -o BigClockVN_GitHub_Build.zip -d .
+          fi
       - name: Download J2ME stubs & ProGuard
         run: |
           mkdir -p libs build/classes dist
